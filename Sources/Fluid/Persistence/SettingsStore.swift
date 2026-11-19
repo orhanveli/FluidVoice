@@ -2230,6 +2230,33 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Names a finished recording after its calendar event when the match is unambiguous (default: ON).
+    var meetingCalendarAutoMatchEnabled: Bool {
+        get { self.defaults.object(forKey: Keys.meetingCalendarAutoMatchEnabled) as? Bool ?? true }
+        set {
+            objectWillChange.send()
+            self.defaults.set(newValue, forKey: Keys.meetingCalendarAutoMatchEnabled)
+        }
+    }
+
+    /// `{PLACEHOLDER}` template for titles taken from a calendar event; see `MeetingCalendarTitleTemplate`.
+    var meetingCalendarTitleTemplate: String {
+        get { self.defaults.string(forKey: Keys.meetingCalendarTitleTemplate) ?? MeetingCalendarTitleTemplate.defaultTemplate }
+        set {
+            objectWillChange.send()
+            self.defaults.set(newValue, forKey: Keys.meetingCalendarTitleTemplate)
+        }
+    }
+
+    /// Calendars left out of meeting matching. Stored as exclusions so newly added calendars count.
+    var meetingCalendarExcludedIDs: Set<String> {
+        get { Set(self.defaults.stringArray(forKey: Keys.meetingCalendarExcludedIDs) ?? []) }
+        set {
+            objectWillChange.send()
+            self.defaults.set(newValue.sorted(), forKey: Keys.meetingCalendarExcludedIDs)
+        }
+    }
+
     var preferredOutputDeviceUID: String? {
         get { self.defaults.string(forKey: Keys.preferredOutputDeviceUID) }
         set { self.defaults.set(newValue, forKey: Keys.preferredOutputDeviceUID) }
@@ -6202,6 +6229,9 @@ private extension SettingsStore {
         static let fluidMeetEnabled = "FluidMeetEnabled"
         static let meetingAutoDetectEnabled = "MeetingAutoDetectEnabled"
         static let meetingAutoDetectBrowserEnabled = "MeetingAutoDetectBrowserEnabled"
+        static let meetingCalendarAutoMatchEnabled = "MeetingCalendarAutoMatchEnabled"
+        static let meetingCalendarTitleTemplate = "MeetingCalendarTitleTemplate"
+        static let meetingCalendarExcludedIDs = "MeetingCalendarExcludedIDs"
         static let microphoneSelectionMode = "MicrophoneSelectionMode"
         // Keep the original persisted key so existing installs migrate in place.
         static let microphoneSelectionMigrationVersion = "AppOnlyMicrophoneSelectionMigrationVersion"

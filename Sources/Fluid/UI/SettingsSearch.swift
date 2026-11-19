@@ -13,6 +13,9 @@ import SwiftUI
 enum SettingsSearchTarget: Hashable {
     case general
     case fluidMeet
+    case calendar
+    case calendarTitleTemplate
+    case calendarSelection
     case launchAtStartup
     case showWindowAtLogin
     case dockVisibility
@@ -80,6 +83,9 @@ enum SettingsSearchTarget: Hashable {
         case .fluidMeet:
             return .fluidMeet
 
+        case .calendar, .calendarTitleTemplate, .calendarSelection:
+            return .calendar
+
         case .general,
              .launchAtStartup,
              .showWindowAtLogin,
@@ -144,6 +150,7 @@ extension SettingsSection {
         switch self {
         case .general: return .general
         case .fluidMeet: return .fluidMeet
+        case .calendar: return .calendar
         case .dictation: return .dictation
         case .dictationFormatting: return .textFormatting
         case .shortcuts: return .shortcuts
@@ -243,6 +250,17 @@ enum SettingsSearchIndex {
 
     private static let entries: [Entry] = [
         .init(target: .fluidMeet, title: "Enable FluidMeet", terms: ["meetings recording disable turn off enable"]),
+        .init(
+            target: .calendar,
+            title: "Calendar access",
+            terms: ["Name meetings from your calendar", "apple calendar events permission privacy automatic match"]
+        ),
+        .init(
+            target: .calendarTitleTemplate,
+            title: "Meeting title template",
+            terms: ["placeholder date time event name rename format pattern"]
+        ),
+        .init(target: .calendarSelection, title: "Calendars to match", terms: ["accounts icloud google exchange include exclude"]),
         .init(target: .general, title: "General", terms: ["app settings preferences"]),
         .init(
             target: .launchAtStartup,

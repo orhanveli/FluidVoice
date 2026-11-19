@@ -153,7 +153,7 @@ final class SettingsNavigationStateTests: XCTestCase {
     func testSettingsSectionsHaveStableTitlesAndIcons() {
         XCTAssertEqual(
             SettingsSection.allCases.map(\.title),
-            ["General", "FluidMeet Settings", "Dictation", "Dictation Formatting", "Shortcuts", "Notifications", "Audio", "Overlay", "Data & Diagnostics", "Experimental"]
+            ["General", "FluidMeet Settings", "Calendar", "Dictation", "Dictation Formatting", "Shortcuts", "Notifications", "Audio", "Overlay", "Data & Diagnostics", "Experimental"]
         )
         XCTAssertTrue(SettingsSection.allCases.allSatisfy { !$0.systemImage.isEmpty })
         XCTAssertEqual(SettingsSection.overlay.systemImage, "rectangle.on.rectangle")
@@ -167,6 +167,11 @@ final class SettingsNavigationStateTests: XCTestCase {
         state.present(.shortcuts, returningTo: .cleanupStyles)
         XCTAssertTrue(state.isLeaving(.shortcuts, for: .dictation))
         XCTAssertEqual(state.dismiss(), .cleanupStyles)
+    }
+
+    func testCalendarSearchRoutesToDedicatedSection() {
+        XCTAssertEqual(SettingsSearchIndex.results(for: "Meeting title template").first?.section, .calendar)
+        XCTAssertEqual(SettingsSearchIndex.results(for: "Calendars to match").first?.section, .calendar)
     }
 
     func testFormattingSearchRoutesToDedicatedSection() {

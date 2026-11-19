@@ -367,6 +367,9 @@ struct SettingsView: View {
                 self.updateSettingsCard
                     .shownInSettingsSection(.general, selectedSection: self.selectedSection)
 
+                MeetingCalendarSettingsView()
+                    .shownInSettingsSection(.calendar, selectedSection: self.selectedSection)
+
                 if self.asr.micStatus != .authorized {
                     // Only surface microphone permission when the user needs to act.
                     self.settingsSection {
@@ -2619,7 +2622,7 @@ private extension SettingsView {
             await self.prepareAudioSettings()
         case .dictation:
             await self.refreshAudioHistoryUsageInBackground()
-        case .fluidMeet, .dictationFormatting, .shortcuts, .notifications, .overlay, .dataAndDiagnostics, .experimental:
+        case .fluidMeet, .calendar, .dictationFormatting, .shortcuts, .notifications, .overlay, .dataAndDiagnostics, .experimental:
             break
         }
     }

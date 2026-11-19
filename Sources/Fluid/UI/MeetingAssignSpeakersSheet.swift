@@ -64,6 +64,8 @@ struct MeetingAssignSpeakersSheet: View {
     let tints: [SessionSpeakerID: Color]
     let accentColor: Color
     let focusedSpeakerID: SessionSpeakerID?
+    /// Attendees of the matched calendar event, offered as one-click names.
+    let attendeeNames: [String]
     let onSave: (MeetingSpeakerEdits) async -> String?
     let onCancel: () -> Void
 
@@ -80,6 +82,7 @@ struct MeetingAssignSpeakersSheet: View {
         tints: [SessionSpeakerID: Color],
         accentColor: Color,
         focusedSpeakerID: SessionSpeakerID? = nil,
+        attendeeNames: [String] = [],
         onSave: @escaping (MeetingSpeakerEdits) async -> String?,
         onCancel: @escaping () -> Void
     ) {
@@ -88,6 +91,7 @@ struct MeetingAssignSpeakersSheet: View {
         self.tints = tints
         self.accentColor = accentColor
         self.focusedSpeakerID = focusedSpeakerID
+        self.attendeeNames = attendeeNames
         self.onSave = onSave
         self.onCancel = onCancel
         self._edits = State(initialValue: MeetingSpeakerEdits(names: Dictionary(uniqueKeysWithValues: speakers.map { ($0.id, $0.displayName) })))
@@ -236,6 +240,30 @@ struct MeetingAssignSpeakersSheet: View {
                 .accessibilityLabel("Name for \(speaker.displayName)")
                 .focused(self.$focusedField, equals: speaker.id)
                 .disabled(self.isSaving || self.edits.merges[speaker.id] != nil)
+
+                if !self.attendeeNames.isEmpty, self.edits.merges[speaker.id] == nil {
+                    Menu {
+                        ForEach(self.attendeeNames, id: \.self) { name in
+                            Button {
+                                self.edits.names[speaker.id] = name
+                            } label: {
+                                // Marks names another speaker already has, without blocking a reuse.
+                                if self.edits.names.contains(where: { $0.key != speaker.id && $0.value == name }) {
+                                    Label(name, systemImage: "checkmark")
+                                } else {
+                                    Text(name)
+                                }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "person.crop.circle.badge.plus")
+                    }
+                    .meetingGlassAction()
+                    .fixedSize()
+                    .disabled(self.isSaving)
+                    .help("Choose a calendar attendee")
+                    .accessibilityLabel("Choose a calendar attendee for \(self.speakerName(speaker.id))")
+                }
 
                 if self.edits.merges[speaker.id] == nil, !speaker.isLocalUser, !targets.isEmpty {
                     Menu("Merge…") {

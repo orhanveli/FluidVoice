@@ -415,6 +415,10 @@ struct MeetingTranscriptionView: View {
             // A newer meeting view may already have registered its own model.
             if self.appServices.meetingNotes === self.notes { self.appServices.meetingNotes = nil }
         }
+        // Calendar naming edits the latest meeting outside this view.
+        .onChange(of: self.coordinator.latestCompletedSession?.updatedAt) { _, _ in
+            if let session = self.coordinator.latestCompletedSession { self.historySnapshot.applySavedSession(session) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task {
                 async let sources: Void = self.refreshSources(requestPermissions: false)
@@ -555,6 +559,7 @@ struct MeetingTranscriptionView: View {
             onNameUnknownSegment: self.nameUnknownSegment,
             onUndoCorrection: self.undoTranscriptCorrection,
             onRenameSession: self.renameMeetingSession,
+            onMatchCalendarEvent: self.matchCalendarEvent,
             onAssignSpeakers: self.assignSpeakers,
             canUndoCorrection: { self.coordinator.canUndoCorrection(sessionID: $0) },
             isQuiescent: self.coordinator.isQuiescent && self.summaryActivity.selectionLock == nil,
@@ -1027,6 +1032,18 @@ struct MeetingTranscriptionView: View {
             do {
                 await self.notes.flushAndWait()
                 let saved = try await self.coordinator.renameSession(sessionID: sessionID, to: title)
+                self.historySnapshot.applySavedSession(saved)
+            } catch {
+                self.actionErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func matchCalendarEvent(sessionID: MeetingSessionID, event: MeetingCalendarEvent) {
+        self.actionErrorMessage = nil
+        Task {
+            do {
+                let saved = try await self.coordinator.applyCalendarEvent(event, sessionID: sessionID)
                 self.historySnapshot.applySavedSession(saved)
             } catch {
                 self.actionErrorMessage = error.localizedDescription
@@ -1642,6 +1659,7 @@ struct MeetingTranscriptionCanvas: View {
     let onNameUnknownSegment: (MeetingSessionID, MeetingTranscriptSegmentID, String) -> Void
     let onUndoCorrection: (MeetingSessionID) async -> Bool
     let onRenameSession: (MeetingSessionID, String) -> Void
+    var onMatchCalendarEvent: (MeetingSessionID, MeetingCalendarEvent) -> Void = { _, _ in }
     let onAssignSpeakers: (MeetingSessionID, MeetingSpeakerEdits) async -> String?
     let canUndoCorrection: (MeetingSessionID) -> Bool
     let isQuiescent: Bool
@@ -1736,6 +1754,7 @@ struct MeetingTranscriptionCanvas: View {
                         },
                         onUndo: { await self.onUndoCorrection(session.id) },
                         onRenameSession: { title in self.onRenameSession(session.id, title) },
+                        onMatchCalendarEvent: { event in self.onMatchCalendarEvent(session.id, event) },
                         onRetranscribe: { languageCode in self.onRetranscribe(session.id, languageCode) },
                         onAssignSpeakers: { names in await self.onAssignSpeakers(session.id, names) },
                         onClose: self.onCloseSelection,

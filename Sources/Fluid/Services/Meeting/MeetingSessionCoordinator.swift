@@ -1157,35 +1157,7 @@ final class MeetingSessionCoordinator: ObservableObject {
         if self.activeSession?.id == sessionID, self.isRecording {
             return try await self.renameRecordingSession(sessionID: sessionID, to: title)
         }
-        guard !self.isMutatingSession else { throw MeetingCoordinatorError.activityInProgress }
-        self.isMutatingSession = true
-        defer { self.releaseMutationGate() }
-
-        await self.ensureRestored()
-        await self.flushQueuedPersistence()
-
-        var target = try await self.resolveSession(sessionID)
-
-        try self.assertSafeToMutate(sessionID: sessionID)
-
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw MeetingDomainError.emptyMeetingTitle }
-        guard target.title != trimmed else { return target }
-
-        if let directory = try await self.store.existingSessionDirectory(for: sessionID) {
-            let snapshot = target
-            try await Task.detached(priority: .utility) {
-                try MeetingSummaryController.SavedSummary.migrateLegacySummaries(in: directory, for: snapshot)
-            }.value
-        }
-
-        target.title = trimmed
-        target.defaultTitleBase = nil
-        target.updatedAt = Date()
-        try await self.store.save(target)
-
-        self.refreshSlots(with: target)
-        return target
+        return try await self.updateSessionMetadata(sessionID: sessionID, title: title) { _ in }
     }
 
     // MARK: - Audio retention
@@ -2470,6 +2442,70 @@ enum MeetingCoordinatorError: LocalizedError {
 }
 
 extension MeetingSessionCoordinator {
+    /// Titles the meeting from a matched calendar event through the user's title template, keeps the
+    /// attendee names, then names a one-on-one call's two voices through the undoable speaker edit.
+    /// Speaker naming is best effort: the title stays.
+    @discardableResult
+    func applyCalendarEvent(
+        _ event: MeetingCalendarEvent,
+        sessionID: MeetingSessionID,
+        titleTemplate: String = SettingsStore.shared.meetingCalendarTitleTemplate
+    ) async throws -> MeetingSession {
+        let title = MeetingCalendarTitleTemplate.render(titleTemplate, event: event)
+        let saved = try await self.updateSessionMetadata(sessionID: sessionID, title: title) {
+            $0.calendarAttendees = event.attendees
+        }
+        let names = MeetingCalendarMatcher.oneOnOneSpeakerNames(attendees: event.attendees, speakers: saved.speakers, mode: saved.mode)
+        guard !names.isEmpty else { return saved }
+        do {
+            return try await self.editSpeakers(sessionID: sessionID, edits: MeetingSpeakerEdits(names: names))
+        } catch {
+            DebugLogger.shared.warning("Calendar speaker naming skipped: \(error.localizedDescription)", source: "MeetingCalendar")
+            return saved
+        }
+    }
+
+    /// Title and other non-transcript metadata of a meeting that is not recording or processing.
+    /// Not a transcript correction: does not push onto `correctionUndoStacks`.
+    private func updateSessionMetadata(
+        sessionID: MeetingSessionID,
+        title: String,
+        mutate: (inout MeetingSession) -> Void
+    ) async throws -> MeetingSession {
+        guard !self.isMutatingSession else { throw MeetingCoordinatorError.activityInProgress }
+        self.isMutatingSession = true
+        defer { self.releaseMutationGate() }
+
+        await self.ensureRestored()
+        await self.flushQueuedPersistence()
+
+        let target = try await self.resolveSession(sessionID)
+
+        try self.assertSafeToMutate(sessionID: sessionID)
+
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw MeetingDomainError.emptyMeetingTitle }
+        var updated = target
+        mutate(&updated)
+        guard target.title != trimmed || updated != target else { return target }
+
+        if target.title != trimmed {
+            if let directory = try await self.store.existingSessionDirectory(for: sessionID) {
+                let snapshot = target
+                try await Task.detached(priority: .utility) {
+                    try MeetingSummaryController.SavedSummary.migrateLegacySummaries(in: directory, for: snapshot)
+                }.value
+            }
+            updated.title = trimmed
+            updated.defaultTitleBase = nil
+        }
+        updated.updatedAt = Date()
+        try await self.store.save(updated)
+
+        self.refreshSlots(with: updated)
+        return updated
+    }
+
     /// Change only title metadata before suspending, so every subsequent capture/stop snapshot keeps it.
     /// The serialized persistence queue prevents a slow rename save from overwriting newer audio or state.
     private func renameRecordingSession(sessionID: MeetingSessionID, to title: String) async throws -> MeetingSession {

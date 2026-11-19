@@ -156,6 +156,15 @@ final class AppServices: ObservableObject {
                 )
             }
             .store(in: &self.cancellables)
+        // Only a live processing → completed step names a meeting; restoring history at launch does not.
+        coordinator.$state
+            .scan((MeetingCoordinatorState.idle, MeetingCoordinatorState.idle)) { ($0.1, $1) }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak coordinator] previous, current in
+                guard case .processing = previous, case let .completed(sessionID) = current, let coordinator else { return }
+                Task { await MeetingCalendarAutoNaming.nameIfMatched(sessionID: sessionID, coordinator: coordinator) }
+            }
+            .store(in: &self.cancellables)
         Task { @MainActor in
             guard SettingsStore.shared.fluidMeetEnabled else { return }
             MeetingRecordingPillController.shared.activate(coordinator: coordinator)

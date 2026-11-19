@@ -468,6 +468,7 @@ struct MeetingResultCanvas: View {
     let onNameUnknownSegment: (MeetingTranscriptSegmentID, String) -> Void
     let onUndo: () async -> Bool
     let onRenameSession: (String) -> Void
+    var onMatchCalendarEvent: (MeetingCalendarEvent) -> Void = { _ in }
     let onRetranscribe: (String) -> Void
     let onAssignSpeakers: (MeetingSpeakerEdits) async -> String?
     let onClose: (() -> Void)?
@@ -485,6 +486,7 @@ struct MeetingResultCanvas: View {
     @State private var pendingUnknownSpeakerName = ""
     @State private var isRenamingSession = false
     @State private var pendingRenameSessionText = ""
+    @State private var isMatchingCalendarEvent = false
     @State private var isChoosingRetranscriptionLanguage = false
     @State private var retranscriptionLanguageCode = "en"
     @State private var isShowingAssignSpeakers = false
@@ -703,6 +705,16 @@ struct MeetingResultCanvas: View {
         } message: {
             Text("Enter a new title for this meeting.")
         }
+        .sheet(isPresented: self.$isMatchingCalendarEvent) {
+            MeetingCalendarMatchSheet(
+                session: self.session,
+                onSelect: { event in
+                    self.isMatchingCalendarEvent = false
+                    self.onMatchCalendarEvent(event)
+                },
+                onCancel: { self.isMatchingCalendarEvent = false }
+            )
+        }
         .sheet(isPresented: self.$isChoosingRetranscriptionLanguage) {
             MeetingRetranscriptionLanguageSheet(
                 languages: MeetingRetranscriptionLanguage.choices,
@@ -723,6 +735,7 @@ struct MeetingResultCanvas: View {
             self.copied = false
             self.showsProbableEchoes = false
             self.isShowingAssignSpeakers = false
+            self.isMatchingCalendarEvent = false
             self.pendingNameUnknownSegmentID = nil
         }
         .sheet(isPresented: self.$isShowingAssignSpeakers) {
@@ -734,6 +747,7 @@ struct MeetingResultCanvas: View {
                 tints: self.speakerTints,
                 accentColor: self.theme.palette.accent,
                 focusedSpeakerID: self.assignSpeakersFocus,
+                attendeeNames: self.session.calendarAttendees?.map(\.name) ?? [],
                 onSave: self.onAssignSpeakers,
                 onCancel: { self.isShowingAssignSpeakers = false }
             )
@@ -880,10 +894,14 @@ struct MeetingResultCanvas: View {
         .accessibilityLabel("More transcript actions")
     }
 
-    private var renameMeetingAction: some View {
+    @ViewBuilder private var renameMeetingAction: some View {
         Button("Rename meeting…", systemImage: "pencil") {
             self.pendingRenameSessionText = self.session.title
             self.isRenamingSession = true
+        }
+        .disabled(!self.isQuiescent)
+        Button("Match calendar event…", systemImage: "calendar") {
+            self.isMatchingCalendarEvent = true
         }
         .disabled(!self.isQuiescent)
     }
@@ -891,7 +909,7 @@ struct MeetingResultCanvas: View {
     private var canRegisterUndo: Bool {
         self.canUndo && self.isQuiescent && self.documentSection == .transcript
             && self.pendingEditedSegment == nil
-            && self.pendingNameUnknownSegmentID == nil && !self.isRenamingSession
+            && self.pendingNameUnknownSegmentID == nil && !self.isRenamingSession && !self.isMatchingCalendarEvent
             && !self.isShowingAssignSpeakers
     }
 

@@ -772,7 +772,13 @@ nonisolated struct MeetingIdentityCandidate: Codable, Identifiable, Equatable {
     var confirmedAt: Date?
 }
 
-nonisolated struct MeetingSessionSpeaker: Codable, Identifiable, Equatable {
+/// A person invited to the calendar event a meeting was matched to. Display name only, never an email.
+nonisolated struct MeetingCalendarAttendee: Codable, Equatable, Sendable {
+    var name: String
+    var isCurrentUser: Bool
+}
+
+nonisolated struct MeetingSessionSpeaker: Codable, Identifiable, Equatable, Sendable {
     var id: SessionSpeakerID
     var displayName: String
     var diarizationClusterID: String?
@@ -958,6 +964,10 @@ nonisolated struct MeetingSession: Codable, Identifiable, Equatable {
     var recoveryResolvedAt: Date? = nil
     /// The user's markdown notes. Nil when empty; optional so earlier manifests decode.
     var notes: String? = nil
+    // Attendees of the matched calendar event, offered as speaker names. Nil until a match;
+    // optional so older manifests still decode.
+    // swiftlint:disable:next discouraged_optional_collection
+    var calendarAttendees: [MeetingCalendarAttendee]? = nil
 
     init(
         id: MeetingSessionID = UUID(),
