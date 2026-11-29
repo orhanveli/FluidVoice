@@ -19,7 +19,7 @@ DERIVED_DATA_PATH="${FLUIDVOICE_DERIVED_DATA_PATH:-${PROJECT_DIR}/DerivedData}"
 resolve_development_team() {
     local identity
     identity="$(security find-identity -v -p codesigning 2>/dev/null \
-        | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' \
+        | sed -n '/CSSMERR_/!s/.*"\(Apple Development:[^"]*\)".*/\1/p' \
         | awk 'NR == 1 { identity = $0 } END { print identity }')"
     [ -n "${identity}" ] || return 0
 
@@ -35,7 +35,7 @@ resolve_development_team() {
 
 resolve_development_identity_hash() {
     security find-identity -v -p codesigning 2>/dev/null \
-        | sed -n 's/.* \([[:xdigit:]]\{40\}\) "Apple Development:[^"]*".*/\1/p' \
+        | sed -n '/CSSMERR_/!s/.* \([[:xdigit:]]\{40\}\) "Apple Development:[^"]*".*/\1/p' \
         | awk 'NR == 1 { print; exit }'
 }
 
