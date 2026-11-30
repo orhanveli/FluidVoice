@@ -7,6 +7,7 @@
 #   ./build.sh                    # signed public OSS build
 #   ./build.sh public             # signed public OSS build
 #   ./build.sh unsigned           # unsigned public OSS build (CI/fallback)
+#   ./build.sh release            # signed Release build for local use (FluidVoice.app)
 #   ./build.sh fi                 # private FI build
 
 set -euo pipefail
@@ -57,6 +58,9 @@ replace_with_symlink() {
 
 run_public_build() {
     local signing_mode="$1"
+    local configuration="${2:-Debug}"
+    local product_name="FluidVoice Debug"
+    [ "${configuration}" = "Release" ] && product_name="FluidVoice"
     local development_team
     local signing_identity_hash
     local app_path
@@ -72,7 +76,7 @@ run_public_build() {
     local -a build_args=(
         -project Fluid.xcodeproj
         -scheme Fluid
-        -configuration Debug
+        -configuration "${configuration}"
         -destination 'platform=macOS'
         -derivedDataPath "${DERIVED_DATA_PATH}"
         build
@@ -121,10 +125,10 @@ EOF
     fi
 
     echo "Running signed public FluidVoice build..."
-    echo "Build product: ${DERIVED_DATA_PATH}/Build/Products/Debug/FluidVoice Debug.app"
+    echo "Build product: ${DERIVED_DATA_PATH}/Build/Products/${configuration}/${product_name}.app"
     xcodebuild "${build_args[@]}" DEVELOPMENT_TEAM="${development_team}"
 
-    app_path="${DERIVED_DATA_PATH}/Build/Products/Debug/FluidVoice Debug.app"
+    app_path="${DERIVED_DATA_PATH}/Build/Products/${configuration}/${product_name}.app"
     ctranscribe_framework="${app_path}/Contents/Frameworks/CTranscribe.framework"
     if [ ! -d "${app_path}" ]; then
         echo "Signed build product is missing: ${app_path}" >&2
@@ -214,6 +218,10 @@ case "${PROFILE}" in
     unsigned|ci)
         run_public_build unsigned
         ;;
+    release)
+        run_public_build signed Release
+        echo "Install with: ditto \"${DERIVED_DATA_PATH}/Build/Products/Release/FluidVoice.app\" /Applications/FluidVoice.app"
+        ;;
     fi|private|dev|full)
         if [ ! -x "${PRIVATE_FI_BUILD_SCRIPT}" ]; then
             echo "Private Fluid Intelligence build script is missing:"
@@ -225,7 +233,7 @@ case "${PROFILE}" in
         ;;
     *)
         echo "Unknown build profile: ${PROFILE}"
-        echo "Valid profiles: public/oss/incremental/fast, unsigned/ci, fi/private/dev/full"
+        echo "Valid profiles: public/oss/incremental/fast, unsigned/ci, release, fi/private/dev/full"
         exit 1
         ;;
 esac
