@@ -1716,7 +1716,7 @@ final class SettingsStore: ObservableObject {
     }
 
     /// The chosen quiet period. A local-testing override shortens it without
-    /// adding a UI option: `defaults write com.FluidApp.app
+    /// adding a UI option: `defaults write dev.spikeweb.FluidVoice
     /// PrivateAIProviderIdleUnloadTestSeconds -int 60`.
     var privateAIIdleUnloadDelay: Duration? {
         guard let delay = self.privateAIIdleUnload.delay else { return nil }

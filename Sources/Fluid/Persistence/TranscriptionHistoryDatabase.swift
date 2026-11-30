@@ -128,7 +128,11 @@ final class TranscriptionHistoryWriter: @unchecked Sendable {
         self.defaults = defaults
         self.url = url ?? URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent("Library/Application Support/FluidVoice/TranscriptionHistory.sqlite3")
-        self.otherInstallDefaults = url != nil ? otherInstallDefaults : ["com.FluidApp.app", "com.FluidApp.app.debug"]
+        self.otherInstallDefaults = url != nil ? otherInstallDefaults : [
+            "dev.spikeweb.FluidVoice", "dev.spikeweb.FluidVoice.debug",
+            // Upstream installs, so history recorded before the bundle ID change still imports.
+            "com.FluidApp.app", "com.FluidApp.app.debug",
+        ]
             .filter { $0 != Bundle.main.bundleIdentifier }
             .compactMap { UserDefaults(suiteName: $0) }
     }

@@ -9,7 +9,7 @@ import Foundation
 nonisolated enum FluidServeMeetings {
     static let toolName = "fv-serve"
     static let accessDefaultsKey = "FluidServeMeetingAccessEnabled"
-    static let releaseBundleIdentifier = "com.FluidApp.app"
+    static let releaseBundleIdentifier = "dev.spikeweb.FluidVoice"
 
     struct Speaker: Decodable, Equatable {
         var id: UUID
